@@ -146,8 +146,7 @@ def run_retrieval_cases(pipeline: Pipeline, cases: list[TestQuestion]) -> list[d
                 "ndcg": metrics.ndcg,
                 "keyword_coverage_percent": metrics.keyword_coverage,
                 "retrieved_sources": [
-                    normalize_source_path(document.metadata.get("source"))
-                    for document in documents
+                    normalize_source_path(document.metadata.get("source")) for document in documents
                 ],
                 "latency_ms": latency_ms,
                 "error": None,
