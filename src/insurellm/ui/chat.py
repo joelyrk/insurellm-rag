@@ -2,7 +2,7 @@ import os
 
 import gradio as gr
 
-from insurellm.advanced.answer import answer_question
+from insurellm.advanced.answer import stream_answer_question
 from insurellm.citations import format_sources_markdown
 
 
@@ -12,12 +12,13 @@ def format_context(context):
 
 def chat(history):
     if not history or history[-1].get("role") != "user":
-        return history, "*Ask a question to retrieve context.*"
+        yield history, "*Ask a question to retrieve context.*"
+        return
     last_message = history[-1]["content"]
     prior = history[:-1]
-    answer, context = answer_question(last_message, prior)
-    history.append({"role": "assistant", "content": answer})
-    return history, format_context(context)
+    for answer, context in stream_answer_question(last_message, prior):
+        response_history = history + [{"role": "assistant", "content": answer}]
+        yield response_history, format_context(context)
 
 
 def launch_options() -> dict:

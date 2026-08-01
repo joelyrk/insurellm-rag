@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from functools import lru_cache
 
 from chromadb import PersistentClient
@@ -213,6 +214,52 @@ def _generate_answer(messages: list[dict]) -> str:
         messages=messages,
     )
     return response.choices[0].message.content.strip()
+
+
+def _stream_answer(messages: list[dict]) -> Iterator[str]:
+    """Yield text deltas from the answer model as they arrive."""
+    response = completion(
+        model=get_settings().advanced_answer_model,
+        messages=messages,
+        stream=True,
+    )
+    for chunk in response:
+        content = getattr(chunk.choices[0].delta, "content", None)
+        if content:
+            yield content
+
+
+def stream_answer_question(
+    question: str, history: list[dict] | None = None
+) -> Iterator[tuple[str, list[Result]]]:
+    """Stream a citation-validated advanced answer with its retrieved chunks."""
+    safe_history = recent_history(history)
+    chunks = fetch_context(question, safe_history)
+    messages = make_rag_messages(question, safe_history, chunks)
+
+    for attempt in range(settings.retry_attempts):
+        answer = ""
+        yield answer, chunks
+        for delta in _stream_answer(messages):
+            answer += delta
+            yield answer, chunks
+
+        answer = answer.strip()
+        try:
+            validate_citations(answer, len(chunks))
+            return
+        except CitationValidationError as exc:
+            if attempt + 1 == settings.retry_attempts:
+                raise
+            messages.extend(
+                [
+                    {"role": "assistant", "content": answer},
+                    {
+                        "role": "user",
+                        "content": f"Revise the answer to fix this citation error: {exc}",
+                    },
+                ]
+            )
 
 
 def answer_question(question: str, history: list[dict] | None = None) -> tuple[str, list[Result]]:

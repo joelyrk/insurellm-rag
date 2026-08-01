@@ -22,7 +22,7 @@ def test_chat_context_uses_numbered_source_markdown():
 def test_chat_ignores_history_without_a_latest_user_message():
     history = [{"role": "assistant", "content": "Hello"}]
 
-    returned_history, context = chat_ui.chat(history)
+    returned_history, context = list(chat_ui.chat(history))[-1]
 
     assert returned_history == history
     assert "Ask a question" in context
@@ -36,16 +36,24 @@ def test_chat_passes_only_prior_turns_to_pipeline(monkeypatch):
     ]
     observed = {}
 
-    def fake_answer(question, prior):
+    def fake_stream(question, prior):
         observed["question"] = question
         observed["prior"] = prior
-        return "In 2015 [1].", [_source()]
+        yield "", [_source()]
+        yield "In 2015", [_source()]
+        yield "In 2015 [1].", [_source()]
 
-    monkeypatch.setattr(chat_ui, "answer_question", fake_answer)
+    monkeypatch.setattr(chat_ui, "stream_answer_question", fake_stream)
 
-    returned_history, context = chat_ui.chat(history)
+    updates = list(chat_ui.chat(history))
+    returned_history, context = updates[-1]
 
     assert observed == {"question": "When?", "prior": history[:2]}
+    assert [update[0][-1]["content"] for update in updates] == [
+        "",
+        "In 2015",
+        "In 2015 [1].",
+    ]
     assert returned_history[-1] == {"role": "assistant", "content": "In 2015 [1]."}
     assert "[1]" in context
 

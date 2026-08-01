@@ -1,8 +1,32 @@
+from types import SimpleNamespace
+
 import pytest
 
 import insurellm.advanced.answer as advanced
 
 pytestmark = pytest.mark.integration
+
+
+def test_advanced_model_requests_streaming_and_yields_text_deltas(monkeypatch):
+    observed = {}
+
+    def fake_completion(**kwargs):
+        observed.update(kwargs)
+        return iter(
+            [
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content="Hello"))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=None))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content="!"))]),
+            ]
+        )
+
+    monkeypatch.setattr(advanced, "completion", fake_completion)
+
+    assert list(advanced._stream_answer([{"role": "user", "content": "Hi"}])) == [
+        "Hello",
+        "!",
+    ]
+    assert observed["stream"] is True
 
 
 def test_advanced_answer_orchestrates_conversational_dual_retrieval(monkeypatch):
@@ -58,3 +82,35 @@ def test_advanced_answer_orchestrates_conversational_dual_retrieval(monkeypatch)
     assert observed["rewrite_history"][-1]["content"] == "She is an employee ."
     assert "[1] Source: employees/maxine.md" in observed["answers"][0][0]["content"]
     assert "citation error" in observed["answers"][1][-1]["content"]
+
+
+def test_advanced_answer_streams_tokens_and_repairs_citations(monkeypatch):
+    source = advanced.Result(
+        page_content="InsureLLM was founded in 2015.",
+        metadata={"source": "company/about.md"},
+    )
+    monkeypatch.setattr(advanced, "fetch_context", lambda question, history: [source])
+
+    responses = iter(
+        [
+            ["Founded ", "in 2015."],
+            ["Founded ", "in 2015 [1]."],
+        ]
+    )
+
+    def fake_stream(messages):
+        yield from next(responses)
+
+    monkeypatch.setattr(advanced, "_stream_answer", fake_stream)
+
+    updates = list(advanced.stream_answer_question("When was it founded?"))
+
+    assert [answer for answer, _ in updates] == [
+        "",
+        "Founded ",
+        "Founded in 2015.",
+        "",
+        "Founded ",
+        "Founded in 2015 [1].",
+    ]
+    assert all(sources == [source] for _, sources in updates)
