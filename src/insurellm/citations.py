@@ -6,6 +6,10 @@ import re
 from typing import Protocol
 
 _CITATION_PATTERN = re.compile(r"\[(\d+)\]")
+_KNOWLEDGE_BASE_PATH = re.compile(
+    r"(?:^|/)(?:data/)?knowledge[-_]base/(?P<relative>.+)$",
+    re.IGNORECASE,
+)
 _REFUSAL_PHRASES = (
     "do not know",
     "don't know",
@@ -27,9 +31,21 @@ class CitationValidationError(ValueError):
     """Raised when an answer contains missing or invalid source citations."""
 
 
+def normalize_source_path(source: object) -> str:
+    """Return a portable source label, including for indexes built before relocation."""
+    if not source:
+        return "unknown source"
+    path = str(source).replace("\\", "/")
+    match = _KNOWLEDGE_BASE_PATH.search(path)
+    if match:
+        relative = re.sub(r"/+", "/", match.group("relative")).lstrip("/")
+        return f"data/knowledge_base/{relative}"
+    return path
+
+
 def source_path(document: SourceDocument) -> str:
     """Return a displayable source path for a retrieved document."""
-    return str(document.metadata.get("source") or "unknown source")
+    return normalize_source_path(document.metadata.get("source"))
 
 
 def format_citation_context(documents: list[SourceDocument]) -> str:

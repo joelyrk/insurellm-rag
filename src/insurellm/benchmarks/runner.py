@@ -17,7 +17,12 @@ from pydantic import BaseModel, Field
 from insurellm import __version__
 from insurellm.advanced import answer as advanced
 from insurellm.baseline import answer as baseline
-from insurellm.citations import citation_numbers, is_refusal, validate_citations
+from insurellm.citations import (
+    citation_numbers,
+    is_refusal,
+    normalize_source_path,
+    validate_citations,
+)
 from insurellm.config import get_settings
 from insurellm.evaluation.dataset import TestQuestion, load_tests
 from insurellm.evaluation.runner import evaluate_retrieved_documents, judge_answer
@@ -141,7 +146,8 @@ def run_retrieval_cases(pipeline: Pipeline, cases: list[TestQuestion]) -> list[d
                 "ndcg": metrics.ndcg,
                 "keyword_coverage_percent": metrics.keyword_coverage,
                 "retrieved_sources": [
-                    str(document.metadata.get("source", "unknown")) for document in documents
+                    normalize_source_path(document.metadata.get("source"))
+                    for document in documents
                 ],
                 "latency_ms": latency_ms,
                 "error": None,

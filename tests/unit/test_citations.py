@@ -8,6 +8,7 @@ from insurellm.citations import (
     format_citation_context,
     format_sources_markdown,
     is_refusal,
+    normalize_source_path,
     source_path,
     validate_citations,
 )
@@ -37,6 +38,25 @@ def test_format_citation_context_numbers_sources(documents):
 
 def test_source_path_has_safe_fallback():
     assert source_path(FakeDocument("text")) == "unknown source"
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "/Users/example/projects/llm_engineering/week5/knowledge-base/employees/Avery.md",
+            "data/knowledge_base/employees/Avery.md",
+        ),
+        (
+            r"C:\\projects\\week5\\knowledge_base\\company\\about.md",
+            "data/knowledge_base/company/about.md",
+        ),
+        ("data/knowledge_base/products/Carllm.md", "data/knowledge_base/products/Carllm.md"),
+        ("external/source.md", "external/source.md"),
+    ],
+)
+def test_source_paths_are_portable(source, expected):
+    assert normalize_source_path(source) == expected
 
 
 def test_citation_numbers_are_unique_and_keep_order():
