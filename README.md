@@ -245,6 +245,25 @@ categories.
 
 ![Local evaluation dashboard for retrieval and answer-quality runs](docs/assets/evaluation-dashboard.png)
 
+### Full advanced-pipeline evaluation
+
+The dashboard run evaluates the advanced pipeline across all 150 packaged
+questions:
+
+| Metric | Advanced pipeline |
+|---|---:|
+| Retrieval MRR | 0.8808 |
+| Retrieval nDCG | 0.8592 |
+| Retrieval keyword coverage | 95.1% |
+| Judge accuracy | 4.54/5 |
+| Judge completeness | 4.41/5 |
+| Judge relevance | 4.57/5 |
+| Cases evaluated | 150 |
+
+> These results are not directly comparable to the headline benchmark, which
+> uses balanced subsets of 35 retrieval and 14 answer cases for the controlled
+> baseline-versus-advanced comparison. LLM-judge scores may vary between runs.
+
 Retrieval evaluation reports:
 
 - Mean Reciprocal Rank (MRR)
