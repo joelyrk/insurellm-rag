@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: insurellm-rag
+    runtime: docker
+    region: singapore
+    plan: starter
+    autoDeployTrigger: checksPass
+    healthCheckPath: /
+    initialDeployHook: insurellm-ensure-advanced-index
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: INSURELLM_DATA_DIR
+        value: /data
+      - key: GRADIO_SERVER_NAME
+        value: 0.0.0.0
+      - key: GRADIO_INBROWSER
+        value: "false"
+      - key: CHAT_MAX_QUESTION_LENGTH
+        value: "500"
+      - key: CHAT_RATE_LIMIT_REQUESTS
+        value: "8"
+      - key: CHAT_RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
+      - key: CHAT_CONCURRENCY_LIMIT
+        value: "2"
+      - key: CHAT_QUEUE_MAX_SIZE
+        value: "20"
+    disk:
+      name: insurellm-data
+      mountPath: /data
+      sizeGB: 1

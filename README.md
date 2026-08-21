@@ -13,6 +13,8 @@ result reproducible.
 > All company, employee, product, and contract records are synthetic and are
 > included only for demonstration and testing.
 
+![InsureLLM chat demo showing a grounded answer beside its retrieved source extracts](docs/assets/chat-demo.png)
+
 ## Results
 
 The latest benchmark uses the same `gpt-4.1-mini` answer model for both pipelines
@@ -144,12 +146,56 @@ To build the optional baseline index for benchmarking:
 docker compose run --rm ingest-baseline
 ```
 
+## Deploy to Render
+
+[`render.yaml`](render.yaml) defines a Docker web service with a persistent disk,
+health check, bounded Gradio queue, and automatic deployment only after GitHub CI
+passes. Render supplies its dynamic `PORT`, and the application binds to it
+automatically.
+
+The Blueprint uses a paid Starter service because Render's free web services do
+not support persistent disks. The disk keeps the generated Chroma index across
+deploys and restarts.
+
+1. In Render, choose **New → Blueprint** and connect this GitHub repository.
+2. Confirm the Blueprint settings and enter `OPENAI_API_KEY` when prompted. It is
+   stored as a Render secret and must never be added to Git.
+3. Apply the Blueprint and follow the deploy logs.
+4. After the web service first becomes healthy, Render runs
+   `insurellm-ensure-advanced-index`. Wait for the log message
+   `Advanced ingestion complete` before testing questions. Initial ingestion
+   makes paid model and embedding calls and can take several minutes.
+5. Open the generated `onrender.com` URL and ask a question.
+
+The initialization command is idempotent. It skips ingestion when the live
+advanced collection already contains vectors. If the disk is ever replaced or
+cleared, open the service Shell and run:
+
+```bash
+insurellm-ensure-advanced-index
+```
+
+The public demo includes basic safeguards:
+
+- Questions are limited to 500 characters.
+- Each Gradio session can submit 8 questions per 60-second window.
+- At most 2 model requests run concurrently, with a queue of 20.
+- Gradio's API listing is hidden and direct API queue bypass is disabled.
+- Optional basic authentication is enabled by setting both
+  `GRADIO_AUTH_USERNAME` and `GRADIO_AUTH_PASSWORD` in Render.
+
+These application limits are deliberately lightweight and stored in one server
+process. Also configure an OpenAI project budget and usage alerts before sharing
+the URL publicly. Provider-level controls remain necessary if visitors create
+new browser sessions or send traffic from multiple clients.
+
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `uv run insurellm-ingest-baseline` | Build the fixed-size baseline index |
 | `uv run insurellm-ingest-advanced` | Build the semantic advanced index |
+| `uv run insurellm-ensure-advanced-index` | Build the advanced index only when missing |
 | `uv run insurellm-chat` | Launch the advanced conversational demo |
 | `uv run insurellm-evaluator` | Launch the advanced evaluation dashboard |
 | `uv run insurellm-evaluate <row>` | Evaluate one advanced-pipeline case |
@@ -182,6 +228,11 @@ Copy `.env.example` to `.env`. The most useful settings are:
 | `ADVANCED_RETRIEVAL_K` | `20` | Candidates per advanced vector query |
 | `ADVANCED_FINAL_K` | `10` | Advanced chunks sent to generation |
 | `HISTORY_MESSAGES_FOR_RETRIEVAL` | `6` | Recent messages used for follow-up retrieval |
+| `CHAT_MAX_QUESTION_LENGTH` | `500` | Maximum submitted question length |
+| `CHAT_RATE_LIMIT_REQUESTS` | `8` | Questions allowed per session window |
+| `CHAT_RATE_LIMIT_WINDOW_SECONDS` | `60` | Per-session rate-limit window |
+| `CHAT_CONCURRENCY_LIMIT` | `2` | Maximum simultaneous chat generations |
+| `CHAT_QUEUE_MAX_SIZE` | `20` | Maximum waiting chat requests |
 
 Additional chunking, batching, and retry settings are documented directly in
 [`.env.example`](.env.example).
@@ -191,6 +242,8 @@ Additional chunking, batching, and retry settings are documented directly in
 The packaged dataset contains 150 synthetic questions across direct fact,
 temporal, comparative, numerical, relationship, spanning, and holistic
 categories.
+
+![Local evaluation dashboard for retrieval and answer-quality runs](docs/assets/evaluation-dashboard.png)
 
 Retrieval evaluation reports:
 
@@ -229,8 +282,7 @@ uv run --extra dev pytest -m "not integration"
 uv run --extra dev pytest -m integration
 ```
 
-The project enforces at least 70% branch-aware coverage. The current suite has 81
-passing tests and approximately 77% coverage.
+The project enforces at least 70% branch-aware coverage.
 
 GitHub Actions runs the following checks for changes under `insurellm-rag/`:
 

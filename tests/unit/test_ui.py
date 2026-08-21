@@ -58,6 +58,52 @@ def test_chat_passes_only_prior_turns_to_pipeline(monkeypatch):
     assert "[1]" in context
 
 
+def test_session_rate_limiter_isolated_by_session_and_resets_after_window():
+    now = [100.0]
+    limiter = chat_ui.SessionRateLimiter(2, 10, clock=lambda: now[0])
+
+    assert limiter.allow("first")
+    assert limiter.allow("first")
+    assert not limiter.allow("first")
+    assert limiter.allow("second")
+
+    now[0] = 111.0
+    assert limiter.allow("first")
+
+
+def test_chat_rejects_oversized_questions_before_model_calls(monkeypatch):
+    settings = SimpleNamespace(chat_max_question_length=5)
+    monkeypatch.setattr(chat_ui, "get_settings", lambda: settings)
+    monkeypatch.setattr(
+        chat_ui,
+        "stream_answer_question",
+        lambda *args: (_ for _ in () if False),
+    )
+    history = [{"role": "user", "content": "too long"}]
+
+    returned_history, context = list(chat_ui.chat(history))[-1]
+
+    assert "5 characters or fewer" in returned_history[-1]["content"]
+    assert "No context" in context
+
+
+def test_chat_rate_limits_by_gradio_session(monkeypatch):
+    class DenyAll:
+        def allow(self, session_id):
+            assert session_id == "browser-session"
+            return False
+
+    monkeypatch.setattr(chat_ui, "get_rate_limiter", lambda: DenyAll())
+    request = SimpleNamespace(session_hash="browser-session")
+
+    returned_history, context = list(
+        chat_ui.chat([{"role": "user", "content": "Who founded InsureLLM?"}], request)
+    )[-1]
+
+    assert "Too many questions" in returned_history[-1]["content"]
+    assert "No context" in context
+
+
 def test_chat_launch_options_support_containers(monkeypatch):
     monkeypatch.setenv("GRADIO_SERVER_NAME", "0.0.0.0")
     monkeypatch.setenv("GRADIO_SERVER_PORT", "7860")
@@ -67,7 +113,30 @@ def test_chat_launch_options_support_containers(monkeypatch):
         "server_name": "0.0.0.0",
         "server_port": 7860,
         "inbrowser": False,
+        "auth": None,
+        "show_api": False,
     }
+
+
+def test_chat_launch_options_use_render_port(monkeypatch):
+    monkeypatch.delenv("GRADIO_SERVER_PORT", raising=False)
+    monkeypatch.setenv("PORT", "10000")
+
+    assert chat_ui.launch_options()["server_port"] == 10000
+
+
+def test_chat_launch_options_support_optional_authentication(monkeypatch):
+    monkeypatch.setenv("GRADIO_AUTH_USERNAME", "portfolio")
+    monkeypatch.setenv("GRADIO_AUTH_PASSWORD", "secret")
+
+    assert chat_ui.launch_options()["auth"] == ("portfolio", "secret")
+
+
+def test_chat_launch_options_require_complete_authentication(monkeypatch):
+    monkeypatch.setenv("GRADIO_AUTH_USERNAME", "portfolio")
+
+    with pytest.raises(ValueError, match="must be set together"):
+        chat_ui.launch_options()
 
 
 def test_chat_launch_options_reject_invalid_port(monkeypatch):
@@ -75,6 +144,20 @@ def test_chat_launch_options_reject_invalid_port(monkeypatch):
 
     with pytest.raises(ValueError, match="must be an integer"):
         chat_ui.launch_options()
+
+
+def test_chat_queue_is_bounded(monkeypatch):
+    monkeypatch.setattr(
+        chat_ui,
+        "get_settings",
+        lambda: SimpleNamespace(chat_queue_max_size=20, chat_concurrency_limit=2),
+    )
+
+    assert chat_ui.queue_options() == {
+        "api_open": False,
+        "max_size": 20,
+        "default_concurrency_limit": 2,
+    }
 
 
 @pytest.mark.parametrize(

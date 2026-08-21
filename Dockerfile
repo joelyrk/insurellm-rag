@@ -11,7 +11,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:${PATH}" \
     INSURELLM_DATA_DIR=/data \
     GRADIO_SERVER_NAME=0.0.0.0 \
-    GRADIO_SERVER_PORT=7860 \
     GRADIO_INBROWSER=false
 
 WORKDIR /app
@@ -31,6 +30,6 @@ EXPOSE 7860
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/', timeout=3)"]
+    CMD ["python", "-c", "import os, urllib.request; port = os.getenv('GRADIO_SERVER_PORT') or os.getenv('PORT') or '7860'; urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=3)"]
 
 CMD ["insurellm-chat"]

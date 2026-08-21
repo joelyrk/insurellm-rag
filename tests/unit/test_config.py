@@ -31,6 +31,23 @@ def test_answer_and_judge_models_are_configured_independently(monkeypatch):
     assert settings.evaluation_model == "judge"
 
 
+def test_public_chat_limits_are_configurable(monkeypatch):
+    monkeypatch.setenv("CHAT_MAX_QUESTION_LENGTH", "240")
+    monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "4")
+    monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "30")
+    monkeypatch.setenv("CHAT_CONCURRENCY_LIMIT", "1")
+    monkeypatch.setenv("CHAT_QUEUE_MAX_SIZE", "12")
+    get_settings.cache_clear()
+
+    settings = get_settings()
+
+    assert settings.chat_max_question_length == 240
+    assert settings.chat_rate_limit_requests == 4
+    assert settings.chat_rate_limit_window_seconds == 30
+    assert settings.chat_concurrency_limit == 1
+    assert settings.chat_queue_max_size == 12
+
+
 def test_invalid_integer_setting_has_clear_error(monkeypatch):
     monkeypatch.setenv("BASELINE_RETRIEVAL_K", "many")
     get_settings.cache_clear()

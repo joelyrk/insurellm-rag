@@ -176,5 +176,20 @@ def main() -> None:
     print("Advanced ingestion complete")
 
 
+def ensure_index() -> None:
+    """Build the advanced index only when the configured live collection is absent or empty."""
+    current = get_settings()
+    client = PersistentClient(path=str(current.advanced_db_path))
+    available = {collection.name for collection in client.list_collections()}
+    if current.advanced_collection in available:
+        collection = client.get_collection(current.advanced_collection)
+        if collection.count() > 0:
+            print(
+                f"Advanced index already contains {collection.count():,} vectors; skipping ingestion"
+            )
+            return
+    main()
+
+
 if __name__ == "__main__":
     main()

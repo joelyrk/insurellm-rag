@@ -70,3 +70,37 @@ def test_advanced_builds_validated_local_chroma_index(monkeypatch, tmp_path):
         settings.advanced_collection
     )
     assert collection.count() == 2
+
+
+def test_advanced_index_bootstrap_skips_a_populated_index(monkeypatch, tmp_path):
+    settings = replace(
+        get_settings(),
+        advanced_db_path=tmp_path / "advanced",
+        advanced_collection="test_advanced",
+    )
+    client = PersistentClient(path=str(settings.advanced_db_path))
+    collection = client.create_collection(settings.advanced_collection)
+    collection.add(ids=["one"], embeddings=[[0.0, 1.0]], documents=["ready"])
+    monkeypatch.setattr(advanced_ingest, "get_settings", lambda: settings)
+    monkeypatch.setattr(
+        advanced_ingest,
+        "main",
+        lambda: pytest.fail("a populated index should not be rebuilt"),
+    )
+
+    advanced_ingest.ensure_index()
+
+
+def test_advanced_index_bootstrap_builds_a_missing_index(monkeypatch, tmp_path):
+    settings = replace(
+        get_settings(),
+        advanced_db_path=tmp_path / "advanced",
+        advanced_collection="test_advanced",
+    )
+    called = []
+    monkeypatch.setattr(advanced_ingest, "get_settings", lambda: settings)
+    monkeypatch.setattr(advanced_ingest, "main", lambda: called.append(True))
+
+    advanced_ingest.ensure_index()
+
+    assert called == [True]

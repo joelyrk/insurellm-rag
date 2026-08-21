@@ -27,6 +27,7 @@ insurellm-evaluate = "insurellm.evaluation.runner:main"
 insurellm-benchmark = "insurellm.benchmarks.runner:main"
 insurellm-ingest-baseline = "insurellm.baseline.ingest:main"
 insurellm-ingest-advanced = "insurellm.advanced.ingest:main"
+insurellm-ensure-advanced-index = "insurellm.advanced.ingest:ensure_index"
 
 [project.optional-dependencies]
 dev = [

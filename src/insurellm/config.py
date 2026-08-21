@@ -67,6 +67,11 @@ class Settings:
     retry_min_wait_seconds: float
     retry_max_wait_seconds: float
     history_messages_for_retrieval: int
+    chat_max_question_length: int
+    chat_rate_limit_requests: int
+    chat_rate_limit_window_seconds: int
+    chat_concurrency_limit: int
+    chat_queue_max_size: int
 
 
 @lru_cache(maxsize=1)
@@ -115,6 +120,11 @@ def get_settings() -> Settings:
         retry_min_wait_seconds=retry_min,
         retry_max_wait_seconds=retry_max,
         history_messages_for_retrieval=_env_int("HISTORY_MESSAGES_FOR_RETRIEVAL", 6),
+        chat_max_question_length=_env_int("CHAT_MAX_QUESTION_LENGTH", 500),
+        chat_rate_limit_requests=_env_int("CHAT_RATE_LIMIT_REQUESTS", 8),
+        chat_rate_limit_window_seconds=_env_int("CHAT_RATE_LIMIT_WINDOW_SECONDS", 60),
+        chat_concurrency_limit=_env_int("CHAT_CONCURRENCY_LIMIT", 2),
+        chat_queue_max_size=_env_int("CHAT_QUEUE_MAX_SIZE", 20),
     )
 
 
